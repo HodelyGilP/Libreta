@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Libreta</title>
+  <link rel="icon" type="image/x-icon" href="assets/icon.ico" />
+  <style>
+    :root{
+      --bg:#0f1222;--paper:#171a2b;--ink:#e8ebff;--dim:#b9bde6;--muted:#2a2e46;--accent:#7c9cff;--ok:#62d69c;--danger:#ff6b6b;--outline:#2b3152
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,Cantarell,"Noto Sans","Helvetica Neue",Arial,"Apple Color Emoji","Segoe UI Emoji";background:linear-gradient(180deg,#0f1222,#0b0e1a);color:var(--ink);display:grid;grid-template-columns:1fr;place-items:stretch;padding:16px}
+
+    .shell{display:grid;grid-template-columns:260px 1fr;gap:16px;width:min(1100px,100%);margin:0 auto}
+
+    .sidebar{background:var(--paper);border:1px solid var(--outline);border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+    .side-top{display:flex;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px dashed var(--outline)}
+    .folders{list-style:none;margin:0;padding:6px;overflow:auto}
+    .folder{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;cursor:pointer}
+    .folder:hover{background:#12172a}
+    .folder.active{outline:2px solid #3a4270;background:#0f152a}
+    .folder .name{flex:1}
+    .folder .count{font-size:11px;color:var(--dim)}
+    .side-actions{display:flex;gap:8px;padding:12px;border-top:1px dashed var(--outline)}
+
+    .app{background:var(--paper);border:1px solid var(--outline);border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.35);overflow:hidden}
+    header{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;border-bottom:1px dashed var(--outline)}
+    h1{margin:0;font-size:clamp(18px,2.6vw,26px)}
+    .subtitle{color:var(--dim);font-size:13px}
+
+    .controls{display:flex;gap:8px;flex-wrap:wrap;padding:12px;background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
+    textarea{flex:1;min-height:70px;width:100%;resize:vertical;background:#0e1324;color:var(--ink);border:1px solid var(--outline);border-radius:10px;padding:12px;outline:none}
+    input[type="search"]{flex:1;min-width:160px;background:#0e1324;color:var(--ink);border:1px solid var(--outline);border-radius:10px;padding:10px}
+
+    button{background:var(--muted);color:var(--ink);border:1px solid #33384f;border-radius:10px;padding:10px 12px;cursor:pointer}
+    button:hover{filter:brightness(1.05)}
+    .btn-accent{background:linear-gradient(180deg,#2b335a,#252b4a);border-color:#3a4270}
+    .btn-ok{background:linear-gradient(180deg,#214736,#1c3f2f);border-color:#2d6c52}
+    .btn-danger{background:linear-gradient(180deg,#512323,#421b1b);border-color:#6b2f2f}
+
+    .list{padding:0;margin:0;list-style:none}
+    .empty{padding:28px;text-align:center;color:var(--dim)}
+
+    .note{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:flex-start;padding:14px 16px;border-top:1px dashed var(--outline)}
+    .note:first-child{border-top:none}
+    .note input[type="checkbox"]{width:20px;height:20px;margin-top:4px;cursor:pointer}
+    .note-main{display:flex;flex-direction:column;gap:6px}
+    .note-text{background:transparent;border:1px solid transparent;border-radius:10px;padding:8px;outline:none;line-height:1.4;white-space:pre-wrap}
+    .note-text[contenteditable="true"]:focus{border-color:#3a4270;background:#0d1325}
+    .meta{font-size:12px;color:var(--dim)}
+    .actions{display:flex;gap:8px}
+
+    .done .note-text{opacity:.6;text-decoration:line-through}
+    .done .meta{opacity:.5}
+
+    footer{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-top:1px dashed var(--outline);background:linear-gradient(0deg,rgba(255,255,255,.02),transparent);color:var(--dim)}
+    .filters{display:flex;gap:8px}
+    .filters button{font-size:12px;padding:6px 8px}
+    .count{font-size:12px}
+
+    @media (max-width:860px){.shell{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Carpetas">
+      <div class="side-top">
+        <strong>Carpetas</strong>
+        <button id="addFolder" class="btn-ok" title="Nueva carpeta">Nueva</button>
+      </div>
+      <ul id="folders" class="folders" aria-live="polite"></ul>
+      <div class="side-actions">
+        <button id="renameFolder" class="btn-accent" title="Renombrar carpeta">Renombrar</button>
+        <button id="deleteFolder" class="btn-danger" title="Eliminar carpeta">Eliminar</button>
+      </div>
+    </aside>
+
+    <section class="app" aria-label="editor">
+      <header>
+        <div>
+          <h1 id="folderTitle">Mi Libreta</h1>
+          <div class="subtitle">Carpetas + notas con tachado. Todo en <code>localStorage</code>.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="exportAll" class="btn-accent" title="Exportar todo a JSON">Exportar todo</button>
+          <button id="exportFolder" class="btn-accent" title="Exportar carpeta actual">Exportar carpeta</button>
+        </div>
+      </header>
+
+      <div class="controls">
+        <textarea id="noteInput" placeholder="Escribe aquí tu nota… (Ctrl+Enter para guardar)"></textarea>
+        <button id="addBtn" class="btn-ok">Añadir nota</button>
+        <button id="clearBtn" class="btn-danger" title="Borrar TODO en esta carpeta">Borrar carpeta</button>
+        <input id="search" type="search" placeholder="Buscar en carpeta…" />
+      </div>
+
+      <ul id="list" class="list" aria-live="polite"></ul>
+
+      <footer>
+        <div class="filters">
+          <button data-filter="all">Todas</button>
+          <button data-filter="active">Activas</button>
+          <button data-filter="done">Tachadas</button>
+        </div>
+        <div class="count" id="count">0 notas</div>
+      </footer>
+    </section>
+  </div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'notebook_v2';
+  /** state shape: { folders:[{id,name}], active:string, notes: Record<id, Note[]> } */
+  let state = load() || init();
+  let filter = 'all';
+  let query = '';
+
+  const $ = sel => document.querySelector(sel);
+  const foldersEl = $('#folders');
+  const folderTitle = $('#folderTitle');
+  const addFolderBtn = $('#addFolder');
+  const renameFolderBtn = $('#renameFolder');
+  const deleteFolderBtn = $('#deleteFolder');
+
+  const list = $('#list');
+  const input = $('#noteInput');
+  const addBtn = $('#addBtn');
+  const clearBtn = $('#clearBtn');
+  const exportAll = $('#exportAll');
+  const exportFolder = $('#exportFolder');
+  const search = $('#search');
+  const count = $('#count');
+  const filterBtns = [...document.querySelectorAll('[data-filter]')];
+
+  function init(){
+    const id = uid();
+    return { folders:[{id, name:'General'}], active:id, notes: {[id]: []} };
+  }
+
+  function load(){
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); }
+    catch{ return null; }
+  }
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+  const notes = () => state.notes[state.active] || [];
+
+  function uid(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
+
+  // FOLDERS
+  function addFolder(name){
+    const n = (name||'Nueva carpeta').trim() || 'Nueva carpeta';
+    const id = uid();
+    state.folders.unshift({id, name:n});
+    state.notes[id] = [];
+    state.active = id;
+    save();
+    renderFolders();
+    renderAll();
+  }
+  function renameFolder(){
+    const f = state.folders.find(f=>f.id===state.active);
+    if(!f) return;
+    const n = prompt('Nuevo nombre para la carpeta:', f.name);
+    if(!n) return;
+    f.name = n.trim() || f.name;
+    save();
+    renderFolders();
+    renderHeader();
+  }
+  function deleteFolder(){
+    if(state.folders.length<=1){ alert('No puedes eliminar la única carpeta. Crea otra primero.'); return; }
+    const f = state.folders.find(f=>f.id===state.active);
+    if(!f) return;
+    if(!confirm(`Eliminar carpeta "${f.name}" y todas sus notas?`)) return;
+    delete state.notes[f.id];
+    state.folders = state.folders.filter(x=>x.id!==f.id);
+    state.active = state.folders[0].id;
+    save();
+    renderFolders();
+    renderAll();
+  }
+  function switchFolder(id){
+    if(!state.notes[id]) state.notes[id]=[];
+    state.active = id; save();
+    renderFolders();
+    renderAll();
+  }
+
+  // NOTES
+  function add(text){
+    const t = text.trim(); if(!t) return;
+    notes().unshift({id:uid(), text:t, done:false, created:Date.now(), updated:Date.now()});
+    save(); input.value=''; renderNotes(); updateCount();
+  }
+  function remove(id){
+    state.notes[state.active] = notes().filter(n=>n.id!==id);
+    save(); renderNotes(); updateCount();
+  }
+  function toggle(id){
+    const n = notes().find(n=>n.id===id); if(!n) return;
+    n.done=!n.done; n.updated=Date.now(); save(); renderNotes(); updateCount();
+  }
+  function updateText(id, text){
+    const n = notes().find(n=>n.id===id); if(!n) return;
+    n.text = text.trim(); n.updated=Date.now(); save();
+  }
+
+  // RENDER
+  function renderFolders(){
+    foldersEl.innerHTML = state.folders.map(f=>{
+      const cnt = (state.notes[f.id]||[]).length;
+      const active = f.id===state.active ? 'active' : '';
+      return `<li class="folder ${active}" data-id="${f.id}" title="${f.name}">
+        <span>📂</span>
+        <span class="name">${escapeHtml(f.name)}</span>
+        <span class="count">${cnt}</span>
+      </li>`;
+    }).join('');
+  }
+  function renderHeader(){
+    const f = state.folders.find(f=>f.id===state.active);
+    folderTitle.textContent = f? f.name : 'Mi Libreta';
+  }
+  function applyFilter(list){
+    let out = list;
+    if(query) out = out.filter(n=>n.text.toLowerCase().includes(query));
+    if(filter==='active') out = out.filter(n=>!n.done);
+    if(filter==='done') out = out.filter(n=>n.done);
+    return out;
+  }
+  function renderNotes(){
+    const view = applyFilter(notes());
+    if(view.length===0){ list.innerHTML = `<li class="empty">No hay notas aquí… todavía 😉</li>`; return; }
+    list.innerHTML = view.map(n=>{
+      return `<li class="note ${n.done?'done':''}" data-id="${n.id}">
+        <input type="checkbox" ${n.done?'checked':''} aria-label="Marcar como hecha" />
+        <div class="note-main">
+          <div class="note-text" contenteditable="true" spellcheck="true">${escapeHtml(n.text)}</div>
+          <div class="meta">creada ${fmt(n.created)} · última edición ${fmt(n.updated)}</div>
+        </div>
+        <div class="actions">
+          <button class="btn-accent" data-act="copy" title="Copiar">Copiar</button>
+          <button class="btn-danger" data-act="del" title="Eliminar">Eliminar</button>
+        </div>
+      </li>`;
+    }).join('');
+  }
+  function renderAll(){ renderHeader(); renderNotes(); updateCount(); }
+  function updateCount(){
+    const v = applyFilter(notes());
+    count.textContent = `${v.length} ${v.length===1?'nota':'notas'}`;
+  }
+
+  function fmt(ts){ return new Date(ts).toLocaleString(); }
+  function escapeHtml(str){ return str.replace(/[&<>\"]/g, s=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[s])); }
+
+  // EXPORT
+  function download(name, data){
+    const blob = new Blob([data], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  // EVENTS
+  addBtn.addEventListener('click', ()=> add(input.value));
+  input.addEventListener('keydown', e=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)) add(input.value); });
+  clearBtn.addEventListener('click', ()=>{
+    const f = state.folders.find(x=>x.id===state.active);
+    if(notes().length===0) return;
+    if(confirm(`¿Borrar TODAS las notas de "${f.name}"?`)){
+      state.notes[state.active]=[]; save(); renderNotes(); updateCount();
+    }
+  });
+
+  exportAll.addEventListener('click', ()=> download('mi-libreta-todo.json', JSON.stringify(state,null,2)));
+  exportFolder.addEventListener('click', ()=>{
+    const f = state.folders.find(x=>x.id===state.active);
+    const payload = {folder:{id:f.id,name:f.name}, notes: notes()};
+    download(`carpeta-${(f.name||'carpeta').toLowerCase().replace(/\s+/g,'-')}.json`, JSON.stringify(payload,null,2));
+  });
+
+  search.addEventListener('input', ()=>{ query=search.value.trim().toLowerCase(); renderNotes(); updateCount(); })
+  filterBtns.forEach(b=> b.addEventListener('click', ()=>{ filter=b.dataset.filter; renderNotes(); updateCount(); }));
+
+  list.addEventListener('click', e=>{
+    const li = e.target.closest('.note'); if(!li) return; const id = li.dataset.id;
+    if(e.target.matches('input[type="checkbox"]')){ toggle(id); return; }
+    if(e.target.dataset.act==='del'){ remove(id); return; }
+    if(e.target.dataset.act==='copy'){
+      const text = li.querySelector('.note-text').textContent || '';
+      navigator.clipboard.writeText(text);
+      e.target.textContent = 'Copiado'; setTimeout(()=> e.target.textContent = 'Copiar', 1000);
+    }
+  });
+  list.addEventListener('input', e=>{
+    const li = e.target.closest('.note'); if(!li) return;
+    if(e.target.classList.contains('note-text')){
+      updateText(li.dataset.id, e.target.textContent || '');
+      const n = notes().find(n=>n.id===li.dataset.id);
+      if(n) li.querySelector('.meta').textContent = `creada ${fmt(n.created)} · última edición ${fmt(n.updated)}`;
+    }
+  });
+
+  // Sidebar events
+  addFolderBtn.addEventListener('click', ()=>{
+    const name = prompt('Nombre de la carpeta (ej: "Verano 2025", "Objetivos diarios"):', 'Verano');
+    if(name!==null) addFolder(name);
+  });
+  renameFolderBtn.addEventListener('click', renameFolder);
+  deleteFolderBtn.addEventListener('click', deleteFolder);
+  foldersEl.addEventListener('click', e=>{
+    const li = e.target.closest('.folder'); if(!li) return; switchFolder(li.dataset.id);
+  });
+
+  // First render
+  renderFolders();
+  renderAll();
+})();
+</script>
+</body>
+</html>
